@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scramjet Simulation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        canvas {
+            border: 1px solid #333;
+            background-color: #000;
+            margin: 20px 0;
+            width: 100%;
+            max-width: 800px;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #0066cc;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0055aa;
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border: 1px solid #333;
+        }
+        .data-display {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .data-item {
+            font-weight: bold;
+            margin: 5px 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Scramjet Engine Simulation</h1>
+        <p>Adjust parameters to see how they affect the scramjet's operation</p>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="mach">Flight Mach Number: <span id="mach-value">3.0</span></label>
+                <input type="range" id="mach" min="2" max="10" step="0.1" value="3">
+            </div>
+            
+            <div class="control-group">
+                <label for="intake">Intake Position: <span id="intake-value">Medium</span></label>
+                <input type="range" id="intake" min="0" max="2" step="1" value="1">
+            </div>
+            
+            <div class="control-group">
+                <label for="nozzle">Nozzle Size: <span id="nozzle-value">Medium</span></label>
+                <input type="range" id="nozzle" min="0" max="2" step="1" value="1">
+            </div>
+        </div>
+        
+        <button id="toggle">Pause/Resume</button>
+        
+        <canvas id="scramjetCanvas" width="800" height="300"></canvas>
+        
+        <div class="data-display">
+            <div class="data-item">Compression: <span id="compression">Medium</span></div>
+            <div class="data-item">Combustion: <span id="combustion">Stable</span></div>
+            <div class="data-item">Thrust: <span id="thrust">Medium</span></div>
+            <div class="data-item">Efficiency: <span id="efficiency">Fair</span></div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #3366ff;"></div>
+                <span>Intake Air</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ff6600;"></div>
+                <span>Combustion</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ff3333;"></div>
+                <span>High Pressure</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #ffcc00;"></div>
+                <span>Exhaust</span>
+            </div>
+        </div>
+        
+        <div>
+            <h3>How a Scramjet Works:</h3>
+            <p>Unlike traditional jet engines, scramjets have no moving parts. They rely on the high speed of the aircraft to compress incoming air before combustion. The fuel is then injected and burns in this supersonic airflow, producing thrust as the hot gases exit through the nozzle.</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const canvas = document.getElementById('scramjetCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // UI elements
+            const machSlider = document.getElementById('mach');
+            const intakeSlider = document.getElementById('intake');
+            const nozzleSlider = document.getElementById('nozzle');
+            const machValue = document.getElementById('mach-value');
+            const intakeValue = document.getElementById('intake-value');
+            const nozzleValue = document.getElementById('nozzle-value');
+            const compressionDisplay = document.getElementById('compression');
+            const combustionDisplay = document.getElementById('combustion');
+            const thrustDisplay = document.getElementById('thrust');
+            const efficiencyDisplay = document.getElementById('efficiency');
+            const toggleButton = document.getElementById('toggle');
+            
+            // Simulation parameters
+            let running = true;
+            let particles = [];
+            let fuelParticles = [];
+            
+            // Engine geometry
+            const engineLength = 600;
+            const engineHeight = 100;
+            const engineX = 100;
+            const engineY = 100;
+            
+            // Particle parameters
+            const maxParticles = 150;
+            
+            // Create initial particles
+            createParticles();
+            
+            // Animation loop
+            let animationId;
+            function animate() {
+                if (running) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    drawEngine();
+                    updateParticles();
+                    updatePerformanceMetrics();
+                }
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            // Start animation
+            animate();
+            
+            // Draw the engine shape
+            function drawEngine() {
+                // Engine outline
+                ctx.strokeStyle = '#ccc';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                
+                // Get intake and nozzle settings
+                const intakeSetting = parseInt(intakeSlider.value);
+                const nozzleSetting = parseInt(nozzleSlider.value);
+                
+                // Intake side (left)
+                const intakeHeight = engineHeight - intakeSetting * 20;
+                const intakeTop = engineY + (engineHeight - intakeHeight) / 2;
+                
+                // Nozzle side (right)
+                const nozzleHeight = engineHeight - nozzleSetting * 15;
+                const nozzleTop = engineY + (engineHeight - nozzleHeight) / 2;
+                
+                // Draw the engine shape
+                ctx.beginPath();
+                // Top line
+                ctx.moveTo(engineX, engineY);
+                ctx.lineTo(engineX + 100, intakeTop);
+                ctx.lineTo(engineX + engineLength - 100, nozzleTop);
+                ctx.lineTo(engineX + engineLength, engineY);
+                
+                // Bottom line
+                ctx.lineTo(engineX + engineLength, engineY + engineHeight);
+                ctx.lineTo(engineX + engineLength - 100, nozzleTop + nozzleHeight);
+                ctx.lineTo(engineX + 100, intakeTop + intakeHeight);
+                ctx.lineTo(engineX, engineY + engineHeight);
+                
+                ctx.closePath();
+                ctx.stroke();
+                
+                // Draw the combustion chamber
+                ctx.beginPath();
+                const chamberX = engineX + 300;
+                const chamberWidth = 100;
+                ctx.moveTo(chamberX, engineY + 20);
+                ctx.lineTo(chamberX + chamberWidth, engineY + 20);
+                ctx.lineTo(chamberX + chamberWidth, engineY + engineHeight - 20);
+                ctx.lineTo(chamberX, engineY + engineHeight - 20);
+                ctx.closePath();
+                ctx.strokeStyle = '#ff6600';
+                ctx.stroke();
+                
+                // Draw fuel injectors
+                ctx.beginPath();
+                ctx.arc(chamberX, engineY + engineHeight/2, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#66cc33';
+                ctx.fill();
+            }
+            
+            // Create initial particles
+            function createParticles() {
+                particles = [];
+                fuelParticles = [];
+                
+                for (let i = 0; i < maxParticles; i++) {
+                    addParticle();
+                }
+            }
+            
+            // Add a new particle
+            function addParticle() {
+                const y = engineY + 10 + Math.random() * (engineHeight - 20);
+                const speed = parseFloat(machSlider.value) * 5;
+                
+                particles.push({
+                    x: -20 - Math.random() * 100,
+                    y: y,
+                    size: 2 + Math.random() * 3,
+                    speed: speed,
+                    color: '#3366ff',
+                    state: 'intake'
+                });
+            }
+            
+            // Add a fuel particle
+            function addFuelParticle() {
+                const chamberX = engineX + 300;
+                
+                fuelParticles.push({
+                    x: chamberX,
+                    y: engineY + engineHeight/2,
+                    size: 2 + Math.random() * 2,
+                    speed: 2 + Math.random() * 2,
+                    angle: Math.PI/2 - Math.PI/4 + Math.random() * (Math.PI/2),
+                    color: '#66cc33',
+                    life: 20 + Math.random() * 10
+                });
+            }
+            
+            // Update particles
+            function updateParticles() {
+                const mach = parseFloat(machSlider.value);
+                const intakeSetting = parseInt(intakeSlider.value);
+                const nozzleSetting = parseInt(nozzleSlider.value);
+                const chamberX = engineX + 300;
+                const chamberWidth = 100;
+                
+                // Update air particles
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    
+                    // Move particle
+                    p.x += p.speed;
+                    
+                    // Check particle state based on position
+                    if (p.x > engineX && p.x < chamberX && p.state === 'intake') {
+                        p.color = '#3366ff'; // Blue for intake
+                        
+                        // Compression effect
+                        if (intakeSetting === 0) {
+                            p.y += (engineY + engineHeight/2 - p.y) * 0.02;
+                        } else if (intakeSetting === 2) {
+                            if (p.y < engineY + engineHeight/2) {
+                                p.y += (engineY + 30 - p.y) * 0.02;
+                            } else {
+                                p.y += (engineY + engineHeight - 30 - p.y) * 0.02;
+                            }
+                        }
+                        
+                        // Increase speed due to compression
+                        p.speed = mach * (5 + intakeSetting * 0.5);
+                        
+                        // Particle size reflects pressure
+                        p.size = 2 + intakeSetting * 0.5;
+                    } 
+                    else if (p.x >= chamberX && p.x <= chamberX + chamberWidth) {
+                        p.state = 'combustion';
+                        p.color = getHeatColor(mach, intakeSetting); // Heat color for combustion
+                        p.size = 3 + (mach/10) * 3; // Expansion in combustion
+                        p.speed = mach * (5 + intakeSetting * 0.5 + nozzleSetting * 0.5);
+                    } 
+                    else if (p.x > chamberX + chamberWidth) {
+                        p.state = 'exhaust';
+                        p.color = '#ffcc00'; // Yellow for exhaust
+                        
+                        // Nozzle effect
+                        if (nozzleSetting === 0) { // Large nozzle
+                            if (p.y < engineY + engineHeight/2) {
+                                p.y -= (p.y - engineY - 20) * 0.02;
+                            } else {
+                                p.y += (engineY + engineHeight - 20 - p.y) * 0.02;
+                            }
+                        } else if (nozzleSetting === 2) { // Small nozzle
+                            p.y += (engineY + engineHeight/2 - p.y) * 0.05;
+                        }
+                        
+                        // Speed up in nozzle
+                        p.speed = mach * (6 + nozzleSetting * 1.0);
+                    }
+                    
+                    // Draw particle
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                    
+                    // Remove particles that have left the canvas and add new ones
+                    if (p.x > canvas.width + 50) {
+                        particles.splice(i, 1);
+                        addParticle();
+                        i--;
+                    }
+                }
+                
+                // Add fuel particle occasionally
+                if (Math.random() < 0.2) {
+                    addFuelParticle();
+                }
+                
+                // Update fuel particles
+                for (let i = 0; i < fuelParticles.length; i++) {
+                    const p = fuelParticles[i];
+                    
+                    p.x += Math.cos(p.angle) * p.speed;
+                    p.y += Math.sin(p.angle) * p.speed;
+                    p.life--;
+                    
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                    
+                    if (p.life <= 0) {
+                        fuelParticles.splice(i, 1);
+                        i--;
+                    }
+                }
+            }
+            
+            // Get heat color based on mach and intake
+            function getHeatColor(mach, intakeSetting) {
+                // Calculate intensity based on parameters
+                const intensity = Math.min(255, Math.max(0, 150 + mach * 10 + intakeSetting * 20));
+                
+                // Create a gradient from orange to bright red
+                const r = Math.floor(Math.min(255, 200 + intensity * 0.2));
+                const g = Math.floor(Math.max(0, 100 - mach * 5));
+                const b = 0;
+                
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+            
+            // Update performance metrics
+            function updatePerformanceMetrics() {
+                const mach = parseFloat(machSlider.value);
+                const intakeSetting = parseInt(intakeSlider.value);
+                const nozzleSetting = parseInt(nozzleSlider.value);
+                
+                // Calculate metrics
+                let compression, combustion, thrust, efficiency;
+                
+                // Compression level based on intake setting and mach
+                if (intakeSetting === 0) {
+                    compression = "Low";
+                } else if (intakeSetting === 1) {
+                    compression = "Medium";
+                } else {
+                    compression = "High";
+                }
+                
+                // Combustion stability depends on compression and mach
+                if (mach < 3) {
+                    combustion = "Unstable";
+                } else if (mach > 8) {
+                    combustion = "Overheated";
+                } else if (intakeSetting === 1 && nozzleSetting === 1) {
+                    combustion = "Optimal";
+                } else {
+                    combustion = "Stable";
+                }
+                
+                // Thrust calculation
+                let thrustLevel = mach * 0.5 + intakeSetting * 0.5 + nozzleSetting * 1;
+                if (thrustLevel < 3) {
+                    thrust = "Low";
+                } else if (thrustLevel < 6) {
+                    thrust = "Medium";
+                } else {
+                    thrust = "High";
+                }
+                
+                // Efficiency calculation
+                let efficiencyScore = 0;
+                
+                // Optimal mach range
+                if (mach >= 3 && mach <= 8) {
+                    efficiencyScore += 2;
+                } else {
+                    efficiencyScore -= 1;
+                }
+                
+                // Optimal intake/nozzle configuration
+                if ((intakeSetting === 0 && nozzleSetting === 2) || 
+                    (intakeSetting === 2 && nozzleSetting === 0) ||
+                    (intakeSetting === 1 && nozzleSetting === 1)) {
+                    efficiencyScore += 2;
+                }
+                
+                if (efficiencyScore <= 0) {
+                    efficiency = "Poor";
+                } else if (efficiencyScore <= 2) {
+                    efficiency = "Fair";
+                } else if (efficiencyScore <= 3) {
+                    efficiency = "Good";
+                } else {
+                    efficiency = "Excellent";
+                }
+                
+                // Update displays
+                compressionDisplay.textContent = compression;
+                combustionDisplay.textContent = combustion;
+                thrustDisplay.textContent = thrust;
+                efficiencyDisplay.textContent = efficiency;
+            }
+            
+            // Event listeners for controls
+            machSlider.addEventListener('input', function() {
+                machValue.textContent = this.value;
+            });
+            
+            intakeSlider.addEventListener('input', function() {
+                const values = ["High", "Medium", "Low"];
+                intakeValue.textContent = values[this.value];
+            });
+            
+            nozzleSlider.addEventListener('input', function() {
+                const values = ["Large", "Medium", "Small"];
+                nozzleValue.textContent = values[this.value];
+            });
+            
+            toggleButton.addEventListener('click', function() {
+                running = !running;
+            });
+            
+            // Initialize slider displays
+            machValue.textContent = machSlider.value;
+            const intakeValues = ["High", "Medium", "Low"];
+            intakeValue.textContent = intakeValues[intakeSlider.value];
+            const nozzleValues = ["Large", "Medium", "Small"];
+            nozzleValue.textContent = nozzleValues[nozzleSlider.value];
+        });
+    </script>
+</body>
+</html>
